@@ -1,0 +1,628 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  parent
+  tutor
+  admin
+}
+
+enum UserStatus {
+  active
+  suspended
+  deleted
+}
+
+enum TutorStatus {
+  applied
+  under_review
+  approved
+  rejected
+  suspended
+}
+
+enum DocumentType {
+  id_card
+  certificate
+  police_check
+}
+
+enum DocumentStatus {
+  pending
+  verified
+  rejected
+}
+
+enum LeadStage {
+  new
+  assessment_booked
+  assessed
+  matched
+  paid
+  active
+  churned
+}
+
+enum MatchStatus {
+  active
+  paused
+  ended
+}
+
+enum SubscriptionStatus {
+  active
+  past_due
+  cancelled
+  expired
+}
+
+enum CreditEntryType {
+  grant
+  reserve
+  consume
+  release
+  expire
+  bonus
+}
+
+enum LessonType {
+  assessment
+  regular
+}
+
+enum LessonStatus {
+  scheduled
+  completed_by_tutor
+  confirmed
+  cancelled_early
+  cancelled_late
+  no_show_student
+  no_show_tutor
+  disputed
+}
+
+enum PaymentStatus {
+  pending
+  succeeded
+  failed
+  refunded
+}
+
+enum PayoutRunStatus {
+  draft
+  approved
+  processing
+  completed
+  partial_fail
+}
+
+enum PayoutItemStatus {
+  pending
+  succeeded
+  failed
+}
+
+model User {
+  id            String     @id @default(uuid())
+  email         String     @unique
+  passwordHash  String?    @map("password_hash")
+  role          UserRole
+  fullName      String     @map("full_name")
+  phoneWhatsapp String?    @map("phone_whatsapp")
+  country       String     @default("GB")
+  timezone      String     @default("Europe/London")
+  emailVerified Boolean    @default(false) @map("email_verified")
+  googleSub     String?    @unique @map("google_sub")
+  status        UserStatus @default(active)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz()
+
+  refreshTokens   RefreshToken[]
+  parentProfile   ParentProfile?
+  tutorProfile    TutorProfile?
+  students        Student[]
+  leads           Lead[]
+  payments        Payment[]
+  reviewsGiven    Review[]
+  messagesSent    Message[]
+  conversations   Conversation[]  @relation("ParentConversations")
+  referralsGiven  Referral[]      @relation("Referrer")
+  referralUsed    Referral?       @relation("Referred")
+  notifications   NotificationLog[]
+  auditLogs       AuditLog[]
+  payoutsApproved PayoutRun[]
+
+  @@index([role])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz()
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz()
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model ParentProfile {
+  id             String    @id @default(uuid())
+  userId         String    @unique @map("user_id")
+  referralCode   String    @unique @map("referral_code")
+  referredByCode String?   @map("referred_by_code")
+  gdprConsentAt  DateTime? @map("gdpr_consent_at") @db.Timestamptz()
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("parent_profiles")
+}
+
+model Student {
+  id         String   @id @default(uuid())
+  parentId   String   @map("parent_id")
+  firstName  String   @map("first_name")
+  yearGroup  String   @map("year_group")
+  curriculum String   @default("UK")
+  examTarget String   @map("exam_target")
+  notes      String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  parent        User           @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  matches       Match[]
+  subscriptions Subscription[]
+  lessonCredits LessonCredit[]
+  conversations Conversation[]
+
+  @@index([parentId])
+  @@map("students")
+}
+
+model TutorProfile {
+  id                 String      @id @default(uuid())
+  userId             String      @unique @map("user_id")
+  bio                String?
+  subjects           Json        @default("[]")
+  levels             Json        @default("[]")
+  qualifications     String?
+  experienceYears    Int         @default(0) @map("experience_years")
+  introVideoUrl      String?     @map("intro_video_url")
+  photoUrl           String?     @map("photo_url")
+  hourlyRateNgnKobo  BigInt      @default(0) @map("hourly_rate_ngn_kobo")
+  status             TutorStatus @default(applied)
+  ratingAvg          Decimal     @default(0) @map("rating_avg") @db.Decimal(3, 2)
+  highlighted        Boolean     @default(false)
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz()
+
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documents     TutorDocument[]
+  bankAccount   TutorBankAccount?
+  availability  TutorAvailability[]
+  matches       Match[]
+  reviews       Review[]
+  payoutItems   PayoutItem[]
+  conversations Conversation[]
+
+  @@index([status])
+  @@map("tutor_profiles")
+}
+
+model TutorDocument {
+  id        String         @id @default(uuid())
+  tutorId   String         @map("tutor_id")
+  docType   DocumentType   @map("doc_type")
+  fileKey   String         @map("file_key")
+  status    DocumentStatus @default(pending)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tutor TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+
+  @@index([tutorId])
+  @@map("tutor_documents")
+}
+
+model TutorBankAccount {
+  id                    String   @id @default(uuid())
+  tutorId               String   @unique @map("tutor_id")
+  bankCode              String   @map("bank_code")
+  bankName              String   @map("bank_name")
+  accountNumberEncrypted String  @map("account_number_encrypted")
+  accountName           String   @map("account_name")
+  verified              Boolean  @default(false)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tutor TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+
+  @@map("tutor_bank_accounts")
+}
+
+model TutorAvailability {
+  id        String   @id @default(uuid())
+  tutorId   String   @map("tutor_id")
+  weekday   Int
+  startTime String   @map("start_time")
+  endTime   String   @map("end_time")
+  timezone  String   @default("Africa/Lagos")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tutor TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+
+  @@index([tutorId, weekday])
+  @@map("tutor_availability")
+}
+
+model Lead {
+  id                 String    @id @default(uuid())
+  parentUserId       String?   @map("parent_user_id")
+  parentName         String    @map("parent_name")
+  email              String
+  phoneWhatsapp      String    @map("phone_whatsapp")
+  country            String
+  childFirstName     String    @map("child_first_name")
+  yearGroup          String    @map("year_group")
+  examTarget         String    @map("exam_target")
+  mainStruggles      String?   @map("main_struggles")
+  preferredDaysTimes String?   @map("preferred_days_times")
+  heardAbout         String    @map("heard_about")
+  referralCode       String?   @map("referral_code")
+  utmSource          String?   @map("utm_source")
+  utmMedium          String?   @map("utm_medium")
+  utmCampaign        String?   @map("utm_campaign")
+  stage              LeadStage @default(new)
+  adminNotes         String?   @map("admin_notes")
+  followUpAt         DateTime? @map("follow_up_at") @db.Timestamptz()
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  parentUser User? @relation(fields: [parentUserId], references: [id], onDelete: SetNull)
+
+  @@index([stage])
+  @@index([email])
+  @@map("leads")
+}
+
+model Match {
+  id        String      @id @default(uuid())
+  studentId String      @map("student_id")
+  tutorId   String      @map("tutor_id")
+  status    MatchStatus @default(active)
+  startedAt DateTime    @default(now()) @map("started_at") @db.Timestamptz()
+  endedAt   DateTime?   @map("ended_at") @db.Timestamptz()
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz()
+
+  student Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tutor   TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@index([studentId])
+  @@index([tutorId])
+  @@map("matches")
+}
+
+model Package {
+  id                  String   @id @default(uuid())
+  slug                String   @unique
+  name                String
+  lessonsPerMonth     Int      @map("lessons_per_month")
+  durationMin         Int      @map("duration_min")
+  maxRolloverCredits  Int      @default(2) @map("max_rollover_credits")
+  isAssessment        Boolean  @default(false) @map("is_assessment")
+  active              Boolean  @default(true)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  prices            PackagePrice[]
+  subscriptions     Subscription[]
+  assessmentReports AssessmentReport[]
+
+  @@map("packages")
+}
+
+model PackagePrice {
+  id          String   @id @default(uuid())
+  packageId   String   @map("package_id")
+  currency    String   @db.Char(3)
+  amountMinor BigInt   @map("amount_minor")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  package Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+
+  @@unique([packageId, currency])
+  @@map("package_prices")
+}
+
+model Subscription {
+  id                  String             @id @default(uuid())
+  studentId           String             @map("student_id")
+  packageId           String             @map("package_id")
+  currency            String             @db.Char(3)
+  status              SubscriptionStatus @default(active)
+  currentPeriodStart  DateTime           @map("current_period_start") @db.Timestamptz()
+  currentPeriodEnd    DateTime           @map("current_period_end") @db.Timestamptz()
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz()
+
+  student       Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  package       Package        @relation(fields: [packageId], references: [id])
+  lessonCredits LessonCredit[]
+  payments      Payment[]
+
+  @@index([studentId])
+  @@map("subscriptions")
+}
+
+model LessonCredit {
+  id             String          @id @default(uuid())
+  studentId      String          @map("student_id")
+  subscriptionId String?         @map("subscription_id")
+  lessonId       String?         @map("lesson_id")
+  delta          Int
+  entryType      CreditEntryType @map("entry_type")
+  expiresAt      DateTime?       @map("expires_at") @db.Timestamptz()
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz()
+
+  student      Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  lesson       Lesson?       @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+
+  @@index([studentId])
+  @@map("lesson_credits")
+}
+
+model Lesson {
+  id              String       @id @default(uuid())
+  matchId         String       @map("match_id")
+  type            LessonType   @default(regular)
+  startUtc        DateTime     @map("start_utc") @db.Timestamptz()
+  durationMin     Int          @map("duration_min")
+  meetLink        String?      @map("meet_link")
+  calendarEventId String?      @map("calendar_event_id")
+  status          LessonStatus @default(scheduled)
+  tutorNotes      String?      @map("tutor_notes")
+  homework        String?
+  progressRating  Int?         @map("progress_rating")
+  completedAt     DateTime?    @map("completed_at") @db.Timestamptz()
+  confirmedAt     DateTime?    @map("confirmed_at") @db.Timestamptz()
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
+
+  match            Match             @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  lessonCredits    LessonCredit[]
+  assessmentReport AssessmentReport?
+  reviews          Review[]
+
+  @@index([matchId])
+  @@index([startUtc])
+  @@index([status])
+  @@map("lessons")
+}
+
+model AssessmentReport {
+  id                   String   @id @default(uuid())
+  lessonId             String   @unique @map("lesson_id")
+  currentLevel         String   @map("current_level")
+  strengths            String
+  gaps                 String
+  recommendedPlan      String   @map("recommended_plan")
+  recommendedPackageId String?  @map("recommended_package_id")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  lesson             Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  recommendedPackage Package? @relation(fields: [recommendedPackageId], references: [id], onDelete: SetNull)
+
+  @@map("assessment_reports")
+}
+
+model Payment {
+  id             String        @id @default(uuid())
+  parentId       String        @map("parent_id")
+  subscriptionId String?       @map("subscription_id")
+  provider       String        @default("flutterwave")
+  providerRef    String        @unique @map("provider_ref")
+  amountMinor    BigInt        @map("amount_minor")
+  currency       String        @db.Char(3)
+  status         PaymentStatus @default(pending)
+  rawWebhook     Json?         @map("raw_webhook")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz()
+
+  parent       User          @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  invoice      Invoice?
+
+  @@index([parentId])
+  @@map("payments")
+}
+
+model Invoice {
+  id            String   @id @default(uuid())
+  paymentId     String   @unique @map("payment_id")
+  invoiceNumber String   @unique @map("invoice_number")
+  pdfKey        String?  @map("pdf_key")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@map("invoices")
+}
+
+model PayoutRun {
+  id          String          @id @default(uuid())
+  periodStart DateTime        @map("period_start") @db.Timestamptz()
+  periodEnd   DateTime        @map("period_end") @db.Timestamptz()
+  status      PayoutRunStatus @default(draft)
+  approvedBy  String?         @map("approved_by")
+  approvedAt  DateTime?       @map("approved_at") @db.Timestamptz()
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz()
+
+  approver User?        @relation(fields: [approvedBy], references: [id], onDelete: SetNull)
+  items    PayoutItem[]
+
+  @@map("payout_runs")
+}
+
+model PayoutItem {
+  id              String           @id @default(uuid())
+  payoutRunId     String           @map("payout_run_id")
+  tutorId         String           @map("tutor_id")
+  lessonsCount    Int              @map("lessons_count")
+  amountKobo      BigInt           @map("amount_kobo")
+  adjustmentsKobo BigInt           @default(0) @map("adjustments_kobo")
+  status          PayoutItemStatus @default(pending)
+  providerRef     String?          @map("provider_ref")
+  failureReason   String?          @map("failure_reason")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz()
+
+  payoutRun PayoutRun    @relation(fields: [payoutRunId], references: [id], onDelete: Cascade)
+  tutor     TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+
+  @@index([payoutRunId])
+  @@map("payout_items")
+}
+
+model Conversation {
+  id        String   @id @default(uuid())
+  parentId  String   @map("parent_id")
+  tutorId   String?  @map("tutor_id")
+  studentId String?  @map("student_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  parent   User          @relation("ParentConversations", fields: [parentId], references: [id], onDelete: Cascade)
+  tutor    TutorProfile? @relation(fields: [tutorId], references: [id], onDelete: SetNull)
+  student  Student?      @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  messages Message[]
+
+  @@index([parentId])
+  @@map("conversations")
+}
+
+model Message {
+  id              String   @id @default(uuid())
+  conversationId  String   @map("conversation_id")
+  senderId        String   @map("sender_id")
+  body            String
+  maskedBody      String   @map("masked_body")
+  flagged         Boolean  @default(false)
+  reviewedByAdmin Boolean  @default(false) @map("reviewed_by_admin")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([flagged])
+  @@map("messages")
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  lessonId  String?  @map("lesson_id")
+  parentId  String   @map("parent_id")
+  tutorId   String   @map("tutor_id")
+  rating    Int
+  comment   String?
+  isMonthly Boolean  @default(false) @map("is_monthly")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  lesson Lesson?      @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  parent User         @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  tutor  TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+
+  @@map("reviews")
+}
+
+model Referral {
+  id               String    @id @default(uuid())
+  referrerParentId String    @map("referrer_parent_id")
+  referredParentId String    @unique @map("referred_parent_id")
+  status           String    @default("pending")
+  creditedAt       DateTime? @map("credited_at") @db.Timestamptz()
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  referrer User @relation("Referrer", fields: [referrerParentId], references: [id], onDelete: Cascade)
+  referred User @relation("Referred", fields: [referredParentId], references: [id], onDelete: Cascade)
+
+  @@map("referrals")
+}
+
+model Ambassador {
+  id              String   @id @default(uuid())
+  name            String
+  code            String   @unique
+  commissionMinor BigInt   @map("commission_minor")
+  currency        String   @db.Char(3)
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("ambassadors")
+}
+
+model NotificationLog {
+  id          String   @id @default(uuid())
+  userId      String?  @map("user_id")
+  channel     String
+  template    String
+  recipient   String
+  status      String
+  providerRef String?  @map("provider_ref")
+  error       String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("notifications_log")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String   @map("actor_id")
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  actor User @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([actorId])
+  @@map("audit_logs")
+}
+
+model SiteContent {
+  id        String   @id @default(uuid())
+  section   String
+  title     String
+  body      String
+  metadata  Json?
+  sortOrder Int      @default(0) @map("sort_order")
+  published Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([section, published])
+  @@map("site_content")
+}

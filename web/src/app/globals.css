@@ -1,0 +1,133 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-paper text-ink-900;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+  ::selection {
+    @apply bg-sauce-100 text-ink-900;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-sauce-500/60 ring-offset-2 ring-offset-paper;
+  }
+}
+
+@layer components {
+  /* ---------- Buttons ---------- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-semibold transition-all duration-200 disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-sm {
+    @apply px-3.5 py-1.5 text-xs;
+  }
+  .btn-lg {
+    @apply px-7 py-3.5 text-[15px];
+  }
+  .btn-ink {
+    @apply bg-ink-900 text-white shadow-soft hover:bg-ink-700 active:scale-[0.98];
+  }
+  .btn-sauce {
+    @apply bg-sauce-500 text-white shadow-[0_8px_24px_-8px_rgba(226,85,45,0.6)] hover:bg-sauce-600 active:scale-[0.98];
+  }
+  .btn-outline {
+    @apply border border-ink-900/15 bg-white/70 text-ink-900 hover:border-ink-900/30 hover:bg-white;
+  }
+  .btn-ghost {
+    @apply text-ink-700 hover:bg-ink-900/5 hover:text-ink-900;
+  }
+  .btn-sage {
+    @apply bg-sage-500 text-white hover:bg-sage-600 active:scale-[0.98];
+  }
+  .btn-danger {
+    @apply border border-sauce-200 bg-white text-sauce-700 hover:bg-sauce-50;
+  }
+
+  /* ---------- Surfaces ---------- */
+  .card {
+    @apply rounded-3xl border border-line bg-white shadow-soft;
+  }
+  .card-pad {
+    @apply p-6 sm:p-7;
+  }
+  .panel-title {
+    @apply font-display text-xl font-semibold tracking-tight text-ink-900;
+  }
+
+  /* ---------- Forms ---------- */
+  .label {
+    @apply mb-1.5 block text-[13px] font-semibold text-ink-700;
+  }
+  .input {
+    @apply w-full rounded-xl border border-line bg-paper-50 px-3.5 py-2.5 text-sm text-ink-900 placeholder:text-ink-300 transition-colors focus:border-ink-900 focus:bg-white focus:outline-none focus:ring-4 focus:ring-ink-900/5;
+  }
+  .hint {
+    @apply mt-1 text-xs text-ink-400;
+  }
+
+  /* ---------- Small type ---------- */
+  .eyebrow {
+    @apply font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink-400;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold;
+  }
+  .kbd-num {
+    @apply font-mono tabular-nums;
+  }
+
+  /* ---------- Maths motif ---------- */
+  .graph-paper {
+    background-image:
+      linear-gradient(to right, rgba(20, 22, 29, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(20, 22, 29, 0.045) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+  .graph-paper-dark {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .fade-mask-b {
+    mask-image: linear-gradient(to bottom, black 55%, transparent);
+  }
+  .fade-mask-x {
+    mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+  }
+  .squiggle {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='8' viewBox='0 0 40 8'%3E%3Cpath d='M0 4 Q 5 0 10 4 T 20 4 T 30 4 T 40 4' fill='none' stroke='%23E2552D' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+    background-position: 0 100%;
+    background-size: 40px 8px;
+    padding-bottom: 10px;
+  }
+}
+
+@layer utilities {
+  .delay-1 { animation-delay: 120ms; }
+  .delay-2 { animation-delay: 240ms; }
+  .delay-3 { animation-delay: 360ms; }
+  .delay-4 { animation-delay: 480ms; }
+  .delay-5 { animation-delay: 600ms; }
+  .delay-6 { animation-delay: 900ms; }
+  .delay-7 { animation-delay: 1200ms; }
+  .text-balance { text-wrap: balance; }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
